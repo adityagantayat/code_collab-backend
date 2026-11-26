@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
@@ -13,7 +14,7 @@ const app = express();
 
 app.use(cors(
     {
-        origin: 'http://localhost:5173',
+        origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
         credentials: true,
     }
 ));
@@ -46,8 +47,9 @@ app.use((err, req, res, next) => {
 connectDB()
     .then(() => {
         console.log('MongoDb connected');
-        app.listen(3000, () => {
-            console.log('Server is running on port 3000');
+        const PORT = process.env.PORT || 3000;
+        app.listen(PORT, () => {
+            console.log(`Server is running on port ${PORT}`);
         });
     })
     .catch((err) => {

@@ -8,7 +8,7 @@ export const userAuth = async (req, res, next) => {
         if (!token) {
             throw new Error('Invalid Token');
         }
-        const { _id } = jwt.verify(token, 'secret');
+        const { _id } = jwt.verify(token, process.env.JWT_SECRET);
         const user = await User.findById(_id);
         if (!user) {
             throw new Error('User not found');
