@@ -60,7 +60,6 @@ router.get('/feed', async (req, res) => {
                 { toUserId: loggedInUserId },
             ],
         }).select('fromUserId toUserId');
-
         const hideUsersFromFeed = new Set();
         connections.map((conn) => {
             hideUsersFromFeed.add(conn.fromUserId.toString());
