@@ -4,7 +4,6 @@ import { ConnectionRequest } from '../models/connectionRequest.js';
 import validator from 'validator';
 import { STATUS } from '../utils/constants.js';
 import { sendSuccess, sendError } from '../utils/response.js';
-import { run as sendEmail } from '../utils/sendEmail.js';
 
 const router = Router();
 
@@ -41,7 +40,6 @@ router.post('/send/:status/:toUserId', async (req, res) => {
         }
         const connectionRequest = new ConnectionRequest({ fromUserId, toUserId, status });
         const data = await connectionRequest.save();
-        const emailRes = await sendEmail();
         sendSuccess(res, 200, 'Connection request sent successfully', data);
     } catch (error) {
         console.log(error);
