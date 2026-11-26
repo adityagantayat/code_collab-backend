@@ -29,6 +29,7 @@
 - User registration and authentication (JWT via HTTP-only cookies)
 - Profile management (view, edit, change password)
 - Connection requests (send, review/accept/reject)
+- Scheduled daily email reminders via AWS SES & `node-cron` (for pending connection requests)
 - A paginated user discovery feed (excludes existing connections and self)
 
 ---
@@ -43,6 +44,9 @@
 | Auth           | jsonwebtoken + cookie-parser | ^9.0.3   |
 | Password Hash  | bcrypt                       | ^6.0.0   |
 | Validation     | validator                    | ^13.15.35|
+| Email          | AWS SES (`@aws-sdk/client-ses`) | ^3.1177.0 |
+| Scheduling     | node-cron + date-fns         | ^4.6.0 / ^4.4.0 |
+| Env Config     | dotenv                       | ^18.0.10 |
 | Linting        | ESLint (flat config)         | ^10.13.0 |
 
 > **Module system**: ES Modules (`"type": "module"` in `package.json`). All relative imports must include the `.js` extension.
@@ -69,6 +73,10 @@ code_collab-backend/
 │   │   └── user.routes.js          # /user (feed, connections, received)
 │   └── utils/
 │       ├── constants.js            # STATUS enum, SAFE_DATA projection
+│       ├── cronjob.js              # Daily pending-request email reminder job
+│       ├── response.js             # Standardised JSON response helpers
+│       ├── sendEmail.js            # AWS SES email sender & HTML template
+│       ├── sesClient.js            # AWS SES client configuration
 │       └── validation.js           # Input validators
 ├── eslint.config.js
 ├── jsconfig.json
@@ -96,13 +104,25 @@ code_collab-backend/
    ```
 
 3. **Configure environment**  
-   The app currently reads MongoDB URI and JWT secret from hardcoded values (development mode). Before production, move these to a `.env` file and use `process.env`.
+   Create a `.env` file in the project root. The app loads it automatically via `dotenv/config` on startup.
 
-   | Variable         | Default (dev)                         | Description           |
-   | ---------------- | ------------------------------------- | --------------------- |
-   | `MONGO_URI`      | `mongodb://localhost:27017/codeCollab`| MongoDB connection    |
-   | `JWT_SECRET`     | `'secret'`                            | JWT signing secret    |
-   | `PORT`           | `3000`                                | HTTP listen port      |
+   ```bash
+   cp .env.example .env   # then fill in your values
+   ```
+
+   | Variable            | Default            | Required | Description                        |
+   | ------------------- | ------------------ | -------- | ---------------------------------- |
+   | `PORT`              | `3000`             | No       | HTTP listen port                   |
+   | `CORS_ORIGIN`       | `http://localhost:5173` | No  | Allowed CORS origin (frontend URL) |
+   | `MONGODB_URI`       | —                  | **Yes**  | MongoDB connection string          |
+   | `JWT_SECRET`        | —                  | **Yes**  | JWT signing secret                 |
+   | `JWT_EXPIRES_IN`    | `1d`               | No       | JWT token expiry duration          |
+   | `AWS_REGION`        | `us-east-1`        | No       | AWS region for SES                 |
+   | `AWS_ACCESS_KEY`    | —                  | **Yes**  | AWS IAM access key for SES         |
+   | `AWS_SECRET`        | —                  | **Yes**  | AWS IAM secret key for SES         |
+   | `DEFAULT_PHOTO_URL` | *(pexels placeholder)* | No   | Fallback user avatar URL           |
+
+   > ⚠️ **Never commit `.env` to version control.** Make sure it is listed in `.gitignore`.
 
 ---
 
