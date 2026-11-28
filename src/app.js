@@ -10,6 +10,10 @@ import { requestRouter } from './routes/request.routes.js';
 import { userRouter } from './routes/user.routes.js';
 import { sendSuccess, sendError } from './utils/response.js';
 import './utils/cronjob.js';
+import http from 'http';
+import { Socket } from 'socket.io';
+import { initializeSocket } from './utils/socket.js';
+
 const app = express();
 
 app.use(cors(
@@ -44,11 +48,14 @@ app.use((err, req, res, next) => {
     sendError(res, 500, 'Internal server error: ' + (err.message || 'Unknown error'));
 });
 
+const server = http.createServer(app);
+initializeSocket(server);
+
 connectDB()
     .then(() => {
         console.log('MongoDb connected');
         const PORT = process.env.PORT || 3000;
-        app.listen(PORT, () => {
+        server.listen(PORT, () => {
             console.log(`Server is running on port ${PORT}`);
         });
     })
