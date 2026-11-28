@@ -16,6 +16,7 @@
   - [Profile](#profile-prefix-profile--auth-required)
   - [Requests](#requests-prefix-requests--auth-required)
   - [User](#user-prefix-user--auth-required)
+  - [Chat](#chat-prefix-chat--auth-required)
 - [Data Models](#data-models)
 - [Code Style & Linting](#code-style--linting)
 - [Contributing](#contributing)
@@ -30,6 +31,7 @@
 - Profile management (view, edit, change password)
 - Connection requests (send, review/accept/reject)
 - Scheduled daily email reminders via AWS SES & `node-cron` (for pending connection requests)
+- Real-time 1-on-1 messaging via Socket.IO with MongoDB chat persistence
 - A paginated user discovery feed (excludes existing connections and self)
 
 ---
@@ -45,6 +47,7 @@
 | Password Hash  | bcrypt                       | ^6.0.0   |
 | Validation     | validator                    | ^13.15.35|
 | Email          | AWS SES (`@aws-sdk/client-ses`) | ^3.1177.0 |
+| Real-Time      | Socket.IO                    | ^4.8.4   |
 | Scheduling     | node-cron + date-fns         | ^4.6.0 / ^4.4.0 |
 | Env Config     | dotenv                       | ^18.0.10 |
 | Linting        | ESLint (flat config)         | ^10.13.0 |
@@ -64,10 +67,12 @@ code_collab-backend/
 │   ├── middlewares/
 │   │   └── auth.middleware.js      # JWT verification, attaches req.user
 │   ├── models/
+│   │   ├── chat.js                 # Chat & Message schemas
 │   │   ├── user.js                 # User schema + methods
 │   │   └── connectionRequest.js   # ConnectionRequest schema
 │   ├── routes/
 │   │   ├── auth.routes.js          # /auth  (signup, signin, signout)
+│   │   ├── chat.routes.js          # /chat (fetch/create chat history)
 │   │   ├── profile.routes.js       # /profile (view, edit, change-password)
 │   │   ├── request.routes.js       # /requests (send, review)
 │   │   └── user.routes.js          # /user (feed, connections, received)
@@ -77,6 +82,7 @@ code_collab-backend/
 │       ├── response.js             # Standardised JSON response helpers
 │       ├── sendEmail.js            # AWS SES email sender & HTML template
 │       ├── sesClient.js            # AWS SES client configuration
+│       ├── socket.js               # Socket.IO server & room event handlers
 │       └── validation.js           # Input validators
 ├── eslint.config.js
 ├── jsconfig.json
@@ -343,6 +349,26 @@ Paginated discovery feed — excludes self, existing connections, and any users 
 
 ---
 
+### Chat — prefix `/chat` · Auth required
+
+#### `GET /chat/:targetUserId`
+Fetches existing chat history between the authenticated user and `:targetUserId` (or creates a new chat document if none exists). Populates message senders (`firstName`, `photoUrl`) and returns `targetUser` (`name`, `photoUrl`).
+
+| Status | Meaning                            |
+| ------ | ---------------------------------- |
+| 200    | `{ chat, targetUser }`             |
+| 404    | Target user not found              |
+| 500    | Server error                       |
+
+#### Socket.IO Events (`src/utils/socket.js`)
+| Event             | Direction       | Payload                                                  | Description                                  |
+| ----------------- | --------------- | -------------------------------------------------------- | -------------------------------------------- |
+| `joinChat`        | Client → Server | `{ name, userId, targetUserId }`                         | Joins deterministic room (`sortedIds.join('_')`) |
+| `sendMessage`     | Client → Server | `{ name, userId, targetUserId, text }`                   | Saves message to MongoDB and broadcasts it   |
+| `messageReceived` | Server → Room   | Populated message (`_id`, `text`, `senderId`, `createdAt`) | Delivers saved message to room participants  |
+
+---
+
 ## Data Models
 
 ### User
@@ -370,6 +396,17 @@ Paginated discovery feed — excludes self, existing connections, and any users 
 | `status`     | String   | enum: `interested` \| `ignored` \| `accepted` \| `rejected` |
 
 Compound index on `{ fromUserId, toUserId }` for fast duplicate lookups.
+
+### Chat & Message
+
+| Model     | Field          | Type       | Constraints                   |
+| --------- | -------------- | ---------- | ----------------------------- |
+| `Chat`    | `participants` | [ObjectId] | ref: User, required           |
+| `Chat`    | `messages`     | [Message]  | embedded message subdocuments |
+| `Message` | `senderId`     | ObjectId   | ref: User, required           |
+| `Message` | `text`         | String     | required                      |
+
+`Message` includes `timestamps: true` (`createdAt`, `updatedAt`).
 
 ---
 
