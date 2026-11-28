@@ -1,4 +1,5 @@
 import { Server } from 'socket.io';
+import { Chat } from '../models/chat.js';
 
 export const initializeSocket = (server) => {
     const io = new Server(server, {
@@ -9,14 +10,29 @@ export const initializeSocket = (server) => {
     });
     io.on('connection', (socket) => {
         console.log('A user connected', socket.id);
-        socket.on('joinChat', ({ name, userId, targetUserId }) => {
+        socket.on('joinChat', ({ userId, targetUserId }) => {
             const roomId = [userId, targetUserId].sort().join('_');
             socket.join(roomId);
-            console.log(name, roomId);
+            console.log(roomId);
         });
-        socket.on('sendMessage', ({ name, userId, targetUserId, text }) => {
+        socket.on('sendMessage', async ({ userId, targetUserId, text }) => {
             const roomId = [userId, targetUserId].sort().join('_');
-            io.to(roomId).emit('messageReceived', { name, text, senderId: userId, timestamp: Date.now() });
+            try {
+                const chat = await Chat.findOne({
+                    participants: { $all: [userId, targetUserId] }
+                });
+                if (!chat) {
+                    chat = new Chat({
+                        participants: [userId, targetUserId],
+                        messages: []
+                    });
+                }
+                chat.messages.push({ text, senderId: userId });
+                const savedChat = await (await chat.save()).populate('messages.senderId', 'firstName photoUrl');
+                io.to(roomId).emit('messageReceived', savedChat.messages[savedChat.messages.length - 1]);
+            } catch (error) {
+                console.log(error);
+            }
         });
         socket.on('disconnect', () => { });
     });

@@ -8,10 +8,10 @@ import { authRouter } from './routes/auth.routes.js';
 import { profileRouter } from './routes/profile.routes.js';
 import { requestRouter } from './routes/request.routes.js';
 import { userRouter } from './routes/user.routes.js';
+import chatRouter from './routes/chat.routes.js';
 import { sendSuccess, sendError } from './utils/response.js';
 import './utils/cronjob.js';
 import http from 'http';
-import { Socket } from 'socket.io';
 import { initializeSocket } from './utils/socket.js';
 
 const app = express();
@@ -35,6 +35,7 @@ app.use('/auth', authRouter);
 app.use('/profile', userAuth, profileRouter);
 app.use('/requests', userAuth, requestRouter);
 app.use('/user', userAuth, userRouter);
+app.use('/chat', userAuth, chatRouter);
 
 // Fallback 404 handler
 app.use((req, res) => {
